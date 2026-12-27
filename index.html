@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#a5261e">
+  <title>Roque — Chess in Motion</title>
+  <meta name="description" content="Turn six chess pieces in 3D, explore their moves on an interactive board and play through four classic openings.">
+  <link rel="icon" type="image/svg+xml" href="mark.svg">
+  <link rel="preload" href="manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="three.min.js"></script>
+  <script defer src="pieces.js"></script>
+  <script defer src="studio.js"></script>
+  <script defer src="rules.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" id="symbols" aria-hidden="true">
+ <symbol id="logo" viewBox="0 0 48 48"><path d="M4 2h9v8h7V2h8v8h7V2h9v15l-7 6 3 13H8l3-13-7-6zm16 27h8v-8a4 4 0 0 0-8 0zM6 39h36l4 7H2z" fill-rule="evenodd"/></symbol>
+ <symbol id="king" viewBox="0 0 40 44"><path d="M18 1h4v4h4v3h-4v4h-4V8h-4V5h4zm2 12q-6 0-11 4l4 9h14l4-9q-5-4-11-4M12 28h16v3H12zm2 5h12l3 4H11zm-5 6h22l2 3H7z"/></symbol>
+ <symbol id="queen" viewBox="0 0 40 44"><circle cx="5" cy="13" r="2.7"/><circle cx="12" cy="8" r="2.7"/><circle cx="20" cy="5" r="2.7"/><circle cx="28" cy="8" r="2.7"/><circle cx="35" cy="13" r="2.7"/><path d="m5 14 7 6V9l5 9 3-12 3 12 5-9v11l7-6-7 13H12zm6 15h18v3H11zm3 5h12l3 3H11zm-5 5h22l2 3H7z"/></symbol>
+ <symbol id="knight" viewBox="0 0 40 44"><path fill-rule="evenodd" d="M26 3 24 9c8 5 9 17 8 27H11c2-6 12-10 10-16l-6 5-6 2-3-4 7-12 4-3-1-5 5 4zM14 16a1.7 1.7 0 1 0 3.4 0 1.7 1.7 0 1 0-3.4 0M10 38h22l2 4H8z"/></symbol>
+ <symbol id="bishop" viewBox="0 0 40 44"><circle cx="20" cy="5" r="3"/><path d="M26 13 19 21l2 2 7-8q6 10-3 13H15Q3 20 20 8zM12 30h16v3H12zm3 5h10q1 3 7 4l2 3H6l2-3q6-1 7-4"/></symbol>
+ <symbol id="rook" viewBox="0 0 40 44"><path d="M7 7h6v5h4V7h6v5h4V7h6v12H7zm3 14h20l-3 3 1.5 9h-17l1.5-9zm0 14h20v2.5H10zm-2 4h24l2 3H6z"/></symbol>
+ <symbol id="pawn" viewBox="0 0 40 44"><circle cx="20" cy="16" r="8"/><path d="M13 24h14v3H13zm3 4h8q1 6 5 9H11q4-3 5-9M9 39h22l2 3H7z"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><path d="M6 3.5v17L21 12z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="pause" viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+ <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></symbol>
+ <symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></symbol>
+ <symbol id="spin" viewBox="0 0 32 18"><path d="M12 15C6 14 2 12 2 9c0-3 6-6 14-6s14 3 14 6c0 2-3 5-9 6m3-4-4 4 5 2"/></symbol>
+</svg>
+<main id="journey">
+ <div class="stage">
+  <div class="backdrops" aria-hidden="true"></div>
+  <div class="beam"></div>
+  <div class="grain"></div>
+  <div id="word" aria-hidden="true"></div>
+  <div class="floor"><i></i></div>
+  <div class="board-back"></div>
+  <div class="dust" aria-hidden="true"></div>
+  <canvas id="world" aria-label="Rotatable chess pieces and interactive board"></canvas>
+  <div id="flat" hidden></div>
+  <div class="sides"></div>
+  <header>
+   <a class="brand" href="#collection" aria-label="Roque home"><svg><use href="#logo"/></svg>ROQUE</a>
+   <nav aria-label="Chapters">
+    <a href="#collection">Collection</a><a href="#movement">Movement</a><a href="#openings">Openings</a>
+   </nav>
+   <div class="actions">
+     <button id="tour" class="outline pill" aria-pressed="false"><svg class="icon"><use href="#play"/></svg><span>Play tour</span></button>
+     <button id="fullscreen" aria-label="Enter full screen"><svg class="icon"><use href="#expand"/></svg></button>
+     <button id="mobileNav" aria-expanded="false" aria-label="Open navigation"><i></i><i></i></button>
+   </div>
+  </header>
+  <section class="hero" aria-label="Chess piece collection" aria-roledescription="carousel">
+   <div class="intro">
+    <div aria-live="polite" aria-atomic="true">
+     <h1 class="sr">King</h1>
+     <div class="index"><span id="number">01</span><b><i></i></b>06</div>
+     <p id="description"></p>
+    </div>
+    <a class="pill solid" href="#movement">Explore moves <svg class="icon diagonal"><use href="#arrow"/></svg></a>
+   </div>
+   <div class="drag-label"><svg class="icon"><use href="#spin"/></svg>Drag to rotate</div>
+   <div class="finishes">
+    <div class="swatches" aria-label="Choose a finish" role="group">
+     <button aria-label="Ebony" title="Ebony" aria-pressed="true"></button>
+     <button aria-label="Ivory" title="Ivory" aria-pressed="false"></button>
+     <button aria-label="Brass" title="Brass" aria-pressed="false"></button>
+    </div>
+    <div class="finish-label">Finish <span>/</span> <strong>Ebony</strong></div>
+   </div>
+  </section>
+  <div class="selector">
+    <button class="round back" aria-label="Previous piece"><svg class="icon"><use href="#arrow"/></svg></button>
+    <div class="pieces" aria-label="Select a piece" role="group"></div>
+    <button class="round next" aria-label="Next piece"><svg class="icon"><use href="#arrow"/></svg></button>
+  </div>
+  <div class="study-container">
+   <section class="study" aria-labelledby="movement-title" inert>
+    <div class="label">Movement</div>
+    <h2 id="movement-title"></h2>
+    <p class="instructions"></p>
+    <div class="stats"><span id="value"></span><span id="square"></span></div>
+    <div class="commands">
+      <button class="pill solid" id="demo"></button>
+      <button class="round" id="undo" aria-label="Reset position" title="Reset position"><svg class="icon"><use href="#reset"/></svg></button>
+    </div>
+    <div class="accessible" aria-label="Move to square"></div>
+    <div aria-live="polite" id="move-report"></div>
+   </section>
+   <section class="openings" aria-labelledby="line-title" inert>
+    <div class="label">Opening library</div>
+    <label class="choose"><select aria-label="Choose an opening" id="line-title"></select><svg class="icon"><use href="#arrow"/></svg></label>
+    <p id="line-info"></p>
+    <div id="score" aria-label="Jump to a move"></div>
+    <div class="commands">
+      <button class="pill solid" id="play-line"></button>
+      <button class="round back" id="step-back" aria-label="Previous move"><svg class="icon"><use href="#arrow"/></svg></button>
+      <button class="round" id="step" aria-label="Next move"><svg class="icon"><use href="#arrow"/></svg></button>
+    </div>
+   </section>
+  </div>
+  <div class="study-hint">Choose a highlighted square</div>
+  <div class="opening-foot">
+   <button id="flip"><svg class="icon"><use href="#spin"/></svg> Flip board</button>
+   <a href="#collection">Back to collection <svg class="icon"><use href="#arrow"/></svg></a>
+  </div>
+ </div>
+ <div class="anchor" id="collection"></div>
+ <div class="anchor" id="movement"></div>
+ <div class="anchor" id="openings"></div>
+</main>
+<noscript>Please enable JavaScript to explore Roque’s chess collection.</noscript>
+</body>
+</html>

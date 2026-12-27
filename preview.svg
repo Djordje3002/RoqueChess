@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="510" viewBox="0 0 1200 510" role="img" aria-label="Roque. Six pieces in motion.">
+<style>text{fill:#fff1d6}.frame{opacity:0;animation:show 18s ease-in-out infinite}.frame:first-child{opacity:1}@keyframes show{0%,20%{opacity:0}3%,16.67%{opacity:1}}@media(prefers-reduced-motion:reduce){.frame{animation:none}}</style>
+<defs>
+<linearGradient id="b"><stop stop-color="#170d0b"/><stop offset=".15" stop-color="#453e39"/><stop offset=".21" stop-color="#756961"/><stop offset=".31" stop-color="#2a2321"/><stop offset=".6" stop-color="#100c0b"/><stop offset=".85" stop-color="#372319"/><stop offset="1" stop-color="#110c0b"/></linearGradient>
+<radialGradient id="a" cx="62%" cy="47%" r="62%"><stop stop-color="#fff0c9" stop-opacity=".32"/><stop offset="1" stop-color="#100000" stop-opacity=".56"/></radialGradient>
+</defs>
+<rect width="1200" height="510" fill="#3d1810"/>
+<g><g class="frame" style="animation-delay:-1s"><path fill="#db4629" d="M0 0h1200v510H0z"/>
+<path fill="url(#a)" d="M0 0h1200v510H0z"/>
+<text x="721" y="305" text-anchor="middle" font-family="Times New Roman,serif" font-size="204" letter-spacing="-4">KING</text>
+<text x="63" y="448" font-family="Arial,sans-serif" font-size="15" letter-spacing="4">01  /  06     —     KING</text>
+<g transform="translate(710 240) rotate(-13) translate(0 -155)">
+<path fill="url(#b)" fill-rule="evenodd" d="M-11 0H11V24H36V45H11V70H-11V45H-36V24H-11ZM-48 74Q-73 82-43 115L-35 139H35L43 115Q73 82 48 74L0 84Z M-45 136H45L58 150L42 161H-42L-58 150Z M-36 160Q-23 230-58 265H58Q23 230 36 160Z M-58 264Q-83 276-65 288L-80 307H80L65 288Q83 276 58 264Z"/>
+<path fill="#e7b062" d="M-45 154H45V160H-45ZM-70 285H70V290H-70Z"/>
+</g></g>
+<g class="frame" style="animation-delay:2s"><path fill="#a62e56" d="M0 0h1200v510H0z"/>
+<path fill="url(#a)" d="M0 0h1200v510H0z"/>
+<text x="721" y="305" text-anchor="middle" font-family="Times New Roman,serif" font-size="174" letter-spacing="-4">QUEEN</text>
+<text x="63" y="448" font-family="Arial,sans-serif" font-size="15" letter-spacing="4">02  /  06     —     QUEEN</text>
+<g transform="translate(710 240) rotate(14) translate(0 -155)">
+<path fill="url(#b)" fill-rule="evenodd" d="M-67 29L-38 70L-39 12L-16 63L0 -4L16 63L39 12L38 70L67 29L37 110L36 142H-36L-37 110Z M-45 136H45L58 150L42 161H-42L-58 150Z M-36 160Q-23 230-58 265H58Q23 230 36 160Z M-58 264Q-83 276-65 288L-80 307H80L65 288Q83 276 58 264Z"/>
+<path fill="#e7b062" d="M-45 154H45V160H-45ZM-70 285H70V290H-70Z"/>
+</g></g>
+<g class="frame" style="animation-delay:5s"><path fill="#34679d" d="M0 0h1200v510H0z"/>
+<path fill="url(#a)" d="M0 0h1200v510H0z"/>
+<text x="721" y="305" text-anchor="middle" font-family="Times New Roman,serif" font-size="174" letter-spacing="-4">KNIGHT</text>
+<text x="63" y="448" font-family="Arial,sans-serif" font-size="15" letter-spacing="4">03  /  06     —     KNIGHT</text>
+<g transform="translate(710 240) rotate(-13) translate(0 -155)">
+<path fill="url(#b)" fill-rule="evenodd" d="M-7 36L-2 9L17 35L35 20L33 47C76 71 67 126 52 164H-43Q-46 145-16 119L-4 84L-37 109L-71 111L-78 94L-51 52ZM-41 65A6 6 0 1 0-29 65A6 6 0 1 0-41 65Z M-45 136H45L58 150L42 161H-42L-58 150Z M-36 160Q-23 230-58 265H58Q23 230 36 160Z M-58 264Q-83 276-65 288L-80 307H80L65 288Q83 276 58 264Z"/>
+<path fill="#e7b062" d="M-45 154H45V160H-45ZM-70 285H70V290H-70Z"/>
+</g></g>
+<g class="frame" style="animation-delay:8s"><path fill="#23725e" d="M0 0h1200v510H0z"/>
+<path fill="url(#a)" d="M0 0h1200v510H0z"/>
+<text x="721" y="305" text-anchor="middle" font-family="Times New Roman,serif" font-size="174" letter-spacing="-4">BISHOP</text>
+<text x="63" y="448" font-family="Arial,sans-serif" font-size="15" letter-spacing="4">04  /  06     —     BISHOP</text>
+<g transform="translate(710 240) rotate(14) translate(0 -155)">
+<path fill="url(#b)" fill-rule="evenodd" d="M0 35L-8 21A11 11 0 1 1 8 21L0 35Q17 52 25 65L-12 97L-3 108L35 77Q66 124 29 144H-29Q-77 110 0 35Z M-45 136H45L58 150L42 161H-42L-58 150Z M-36 160Q-23 230-58 265H58Q23 230 36 160Z M-58 264Q-83 276-65 288L-80 307H80L65 288Q83 276 58 264Z"/>
+<path fill="#e7b062" d="M-45 154H45V160H-45ZM-70 285H70V290H-70Z"/>
+</g></g>
+<g class="frame" style="animation-delay:11s"><path fill="#c16d29" d="M0 0h1200v510H0z"/>
+<path fill="url(#a)" d="M0 0h1200v510H0z"/>
+<text x="721" y="305" text-anchor="middle" font-family="Times New Roman,serif" font-size="204" letter-spacing="-4">ROOK</text>
+<text x="63" y="448" font-family="Arial,sans-serif" font-size="15" letter-spacing="4">05  /  06     —     ROOK</text>
+<g transform="translate(710 240) rotate(-13) translate(0 -155)">
+<path fill="url(#b)" fill-rule="evenodd" d="M-61 39H-34V66H-15V39H15V66H34V39H61V101L39 121V150H-39V121L-61 101Z M-45 136H45L58 150L42 161H-42L-58 150Z M-36 160Q-23 230-58 265H58Q23 230 36 160Z M-58 264Q-83 276-65 288L-80 307H80L65 288Q83 276 58 264Z"/>
+<path fill="#e7b062" d="M-45 154H45V160H-45ZM-70 285H70V290H-70Z"/>
+</g></g>
+<g class="frame" style="animation-delay:14s"><path fill="#785292" d="M0 0h1200v510H0z"/>
+<path fill="url(#a)" d="M0 0h1200v510H0z"/>
+<text x="721" y="305" text-anchor="middle" font-family="Times New Roman,serif" font-size="204" letter-spacing="-4">PAWN</text>
+<text x="63" y="448" font-family="Arial,sans-serif" font-size="15" letter-spacing="4">06  /  06     —     PAWN</text>
+<g transform="translate(710 240) rotate(14) translate(0 -155)">
+<path fill="url(#b)" fill-rule="evenodd" d="M0 39A54 54 0 1 0 .01 39Z M-45 136H45L58 150L42 161H-42L-58 150Z M-36 160Q-23 230-58 265H58Q23 230 36 160Z M-58 264Q-83 276-65 288L-80 307H80L65 288Q83 276 58 264Z"/>
+<path fill="#e7b062" d="M-45 154H45V160H-45ZM-70 285H70V290H-70Z"/>
+</g></g></g>
+<text x="62" y="85" font-size="49" letter-spacing="-2" font-family="Times New Roman,serif">ROQUE</text>
+<text x="64" y="121" font-family="Arial,sans-serif" font-size="14" letter-spacing="3">CHESS IN MOTION</text>
+<path d="M1104 450h42m-17-17 17 17-17 17" stroke="#fff1d6" stroke-width="2" fill="none"/>
+</svg>
