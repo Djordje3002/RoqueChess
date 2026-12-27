@@ -9,12 +9,13 @@ const ease=x=>1-(1-clip(x))**4
 const wrap=x=>((x%6)+6)%6
 const svg=(id,cls='icon')=>`<svg aria-hidden="true" class="${cls}"><use href="#${id}"/></svg>`
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-const small=matchMedia('(max-width:900px)')
+const small=matchMedia('(max-width:900px) and (min-height:561px), (max-width:539px)')
 const stage=$('.stage'),world=$('#world'),flat=$('#flat'),hero=$('.hero')
 const groups=['collection','movement','openings']
 const swatches=$$('.swatches button'),nav=$('nav'),links=$$('nav a')
 const deck=$('.study'),theater=$('.openings'),selector=$('.selector')
 const tour=$('#tour'),full=$('#fullscreen'),burger=$('#mobileNav')
+const partsButton=$('#parts'),wordLayer=$('#word')
 const ids=repertoire.map(d=>d.id)
 function populate(parent,html){
   $(parent).innerHTML=repertoire.map(html).join('')
@@ -31,6 +32,9 @@ world.addEventListener('webglcontextrestored',()=>location.reload())
 function useFlat(){
   studio=null;world.style.display='none';flat.hidden=false
   $('.drag-label').style.display='none'
+  partsButton.hidden=true
+  $('.orbit-hint').style.display='none'
+  $('.callouts').replaceChildren()
 }
 if(!studio)useFlat()
 let seed=2397
@@ -49,17 +53,54 @@ const state={
   light:window.THREE?new THREE.Color():null,materials:[1,0,0],angles:zeroes(),
   position:0,velocity:0,spin:0,px:0,py:0,focus:0,opening:0,time:0,intro:0,
   compact:small.matches,from:0,spots:[],hover:-1,travel:0,move:{x:0,z:0,lift:0,tilt:0},
-  actors:[],highlight:[],turn:0
+  actors:[],highlight:[],turn:0,split:0,sheen:0,annotate:false,quiet:false,trail:null,land:1
 }
 let active=-1,chapter=-1,destination=0,drag=null,auto=false,tourTime=0,angular=0,mouseX=0,mouseY=0
 let height=0,width=0,scrollPos=-1,initAt=null,prevAt=0,renderAgain=true
 let finish=0,finishStep=1,previousFinish=state.materials,spinStart=0,spinDir=1
 let jumping=null,promoted=false,studyMotion=1
-let frames=lines.map(buildFrames),line=0,ply=0,reached=0,running=false,delay=0,flipped=false,turnTarget=0
+let inspection=false,seam=0,glint=1,entered=false
+const tourDuration=5.85
+function inspect(value){
+  inspection=value
+  partsButton.setAttribute('aria-pressed',String(value))
+  $('span',partsButton).textContent=value?'Assemble':'View parts'
+  renderAgain=true
+}
+function toggleParts(){
+  if(!studio||chapter!==0)return
+  if(auto)play(false)
+  entered=true
+  inspect(!inspection)
+}
+partsButton.onclick=toggleParts
+function assemblyTick(dt,elapsed,quiet){
+  if(auto&&!quiet){
+    // Pause between the two beats so even the smallest part is legible.
+    const target=tourTime>1.09&&tourTime<3.82
+    if(target!==inspection)inspect(target)
+  }
+  const was=seam
+  seam=quiet?Number(inspection):clip(seam+(inspection?1:-1)*dt/.99)
+  if(was>0&&seam===0)glint=0
+  glint=clip(glint+dt*1.36)
+  const arrival=entered||quiet?0:1-smooth((elapsed-.34)/1.35)
+  state.split=studio?Math.max(smooth(seam),arrival):0
+  state.annotate=inspection||seam>0
+  state.sheen=quiet?0:Math.max(glint<1?glint:0,elapsed<2.28&&!entered?clip((elapsed-1.42)/.86):0)
+  state.quiet=quiet
+  wordLayer.style.setProperty('--dim',1-.91*state.split)
+}
+const frames=lines.map(buildFrames)
+let line=0,ply=0,reached=0,running=false,delay=0,flipped=false,turnTarget=0,speed=1
 const xOf=q=>q%8-3.5,zOf=q=>3.5-(q>>3)
 function resize(){
+  const oldHeight=height
   width=stage.clientWidth;height=stage.clientHeight
   state.compact=small.matches
+  if(oldHeight && oldHeight!==height && chapter>=0){
+    window.scrollTo({top:[0,1.22,2.55][chapter]*height,behavior:'instant'})
+  }
   const box=$('#word')
   words.forEach((word,i)=>{
     word.style.width='max-content'
@@ -82,6 +123,7 @@ function play(on){
 }
 function select(next,fromTour=false){
   if(!fromTour)play(false)
+  entered=true
   if(chapter===1 && next!==destination){
     const name=promoted?'queen':ids[active]
     state.departing={name,x:state.move.x,z:state.move.z,angle:name==='knight'?.47:name==='king'?-.3:.24}
@@ -106,18 +148,19 @@ function changePiece(n){
   $('#description').textContent=d.info
   choices.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===n)))
   reveal($('#description'));reveal($('#number'))
-  $('#movement-title').textContent='The '+d.name
-  $('.instructions').textContent=d.detail
-  $('#value').textContent=d.value
   if(chapter===1)reveal($('#movement-title'))
   resetPiece()
 }
 function showDestinations(){
   const {from}=state
   const type=promoted?'queen':ids[active]
+  const piece=promoted?repertoire[1]:repertoire[active]
+  $('#movement-title').textContent='The '+piece.name
+  $('.instructions').textContent=promoted?'Your pawn reached the eighth rank and became a queen. Try sliding along a rank, file or diagonal.':piece.detail
+  $('#value').textContent=piece.value
   state.spots=movesFor(type,from)
   state.hover=-1
-  $('#square').textContent=(promoted?'Queen · ':'')+algebraic(from)+'  /  '+state.spots.length+(state.spots.length===1?' move':' moves')
+  $('#square').textContent=algebraic(from)+'  /  '+state.spots.length+(state.spots.length===1?' move':' moves')
   $('#demo').innerHTML=svg('play')+'Animate move'
   $('#demo').disabled=false
   $('.accessible').innerHTML=state.spots.map(q=>`<button data-q="${q}" aria-label="Move to ${algebraic(q)}">${algebraic(q)}</button>`).join('')
@@ -125,6 +168,7 @@ function showDestinations(){
 }
 function resetPiece(){
   jumping=null;promoted=false
+  state.trail=null;state.land=1
   state.from=indexOfSquare(repertoire[active].file)
   state.move={x:xOf(state.from),z:zOf(state.from),lift:0,tilt:0}
   state.travel=0
@@ -133,30 +177,48 @@ function resetPiece(){
 }
 function leap(to){
   if(jumping||!state.spots.includes(to))return
-  jumping={from:state.from,to,elapsed:0}
+  const from=state.from
+  const dx=xOf(to)-xOf(from),dz=zOf(to)-zOf(from)
+  const type=promoted?'queen':ids[active]
+  const yaw=Math.atan2(dz,-dx)-.47
+  jumping={from,to,elapsed:0,type,dx,dz,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw))}
+  state.trail={from,to}
+  state.land=0
   $('#demo').disabled=true
   state.hover=-1
   renderAgain=true
 }
 function animateMove(dt){
-  if(!jumping)return
-  const {from,to}=jumping
-  const horse=ids[active]==='knight'
+  if(!jumping){
+    state.land=reduced.matches?1:clip(state.land+dt*1.82)
+    if(state.land===1)state.trail=null
+    return
+  }
+  const {from,to,type,dx,dz,yaw}=jumping
+  const horse=type==='knight'
   jumping.elapsed+=dt
-  const u=reduced.matches?1:clip(jumping.elapsed/(horse?1.05:.88))
-  const k=smooth(u), arc=Math.sin(k*Math.PI)
+  const seconds=horse?1.24:.68+.077*Math.hypot(dx,dz)
+  const u=reduced.matches?1:clip(jumping.elapsed/seconds)
+  const k=smooth(u), arc=4*k*(1-k)
   state.travel=arc
+  const heightByType={king:.30,queen:.16,rook:.115,pawn:.43,knight:1.55,bishop:.29}
   state.move={
     x:mix(xOf(from),xOf(to),k),
     z:mix(zOf(from),zOf(to),k),
-    lift:arc*(horse ? 1.17 : .41),
-    tilt:(horse ? .24 : .107)*Math.sin(k*2*Math.PI)*Math.sign(from-to)
+    lift:arc*heightByType[type],
+    yaw:horse?yaw*smooth(u/.32)*(1-smooth((u-.69)/.31)):0,
+    tilt:(horse ? .233 : .068)*Math.sin(k*2*Math.PI)*Math.sign(-dx||dz)
   }
   if(u>=1){
     state.from=to;jumping=null
     const promotion=ids[active]==='pawn' && to>=56 && !promoted
-    if(promotion){promoted=true;studyMotion=0}
+    if(promotion){
+      state.departing={name:'pawn',x:xOf(to),z:zOf(to),angle:.24}
+      promoted=true;studyMotion=0
+      reveal($('#movement-title'))
+    }
     state.travel=0
+    if(reduced.matches){state.land=1;state.trail=null}
     $('#move-report').textContent=algebraic(from)+' → '+algebraic(to)+(promotion?' · Promoted to queen':'')
     showDestinations()
   }
@@ -188,6 +250,7 @@ function setPly(n,stop=true){
   delay=0;updateControls();renderAgain=true
 }
 function openingTick(dt){
+  dt*=speed
   if(running && chapter===2 && Math.abs(reached-ply)<.001){
     delay+=dt
     if(delay>.6){
@@ -206,14 +269,17 @@ function openingTick(dt){
     if(a<0)return null
     let size=1
     if(b<0){size=1-smooth((portion-.35)/.59);b=a}
+    // Castle with the rook arcing behind the king. The path is reversible.
+    const castle=p.name==='rook'&&Math.abs(b-a)===2
     const swing=a===b?0:Math.sin(Math.PI*portion)
-    return {name:p.name,x:mix(xOf(a),xOf(b),portion),z:mix(zOf(a),zOf(b),portion),
-      lift:swing*(p.name==='knight'?1.13:.425),tilt:swing*.079*Math.sign(b-a),size}
+    return {name:p.name,x:mix(xOf(a),xOf(b),portion),
+      z:mix(zOf(a),zOf(b),portion)+(castle?swing*(i<16?1:-1)*.97:0),
+      lift:swing*(p.name==='knight'?1.46:castle?.86:.35),tilt:swing*.079*Math.sign(b-a),size}
   })
 }
 // Navigation flies the same camera path as scrolling. Any direct input can
 // interrupt a flight, including a touch or mouse wheel in the opposite direction.
-let flight=null
+let flight=null,scrollIdle=0,touching=false
 function go(ch){
   closeNav()
   const start=scrollY,target=[0,1.22,2.55][ch]*height
@@ -230,22 +296,34 @@ function fly(dt){
   window.scrollTo({top:mix(start,target,smooth(t)),behavior:'instant'})
   if(t===1)flight=null
 }
-function interrupt(){flight=null}
+function interrupt(){flight=null;scrollIdle=0}
 for(const event of ['wheel','pointerdown','touchstart','resize','keydown'])
   window.addEventListener(event,interrupt,{passive:true})
+for(const event of ['touchstart','touchend','touchcancel'])
+  window.addEventListener(event,e=>{touching=e.touches.length>0},{passive:true})
+function settle(dt,scrolling){
+  if(scrolling||drag||touching||flight||reduced.matches){scrollIdle=0;return}
+  const between=(state.focus>0&&state.focus<1)||(state.opening>0&&state.opening<1)
+  if(between && (scrollIdle+=dt)>.28){
+    go(chapter)
+    scrollIdle=0
+  }
+}
 function setChapter(id){
   if(id===chapter)return
   chapter=id
   links.forEach((link,i)=>i===chapter?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current'))
   if(id!==0){
+    entered=true
+    inspect(false)
     if(auto)play(false)
-    if(drag)drag=null
     destination=Math.round(state.position);state.position=destination;state.velocity=0
     changePiece(wrap(destination))
   }
+  drag=null
   if(id!==2&&running){running=false;updateControls()}
   tour.style.display=id!==0?'none':''
-  world.style.cursor=id===0?'grab':'default'
+  world.style.cursor=id===1?'default':'grab'
   state.hover=-1
 }
 function scrollStage(){
@@ -319,17 +397,18 @@ function frame(now){
   if(flight)fly(dt)
   const scrolling=scrollPos!==scrollY
   if(scrolling)scrollStage()
+  settle(dt,scrolling)
   const oldPosition=state.position
   if(auto){
     tourTime+=dt
-    if(tourTime>=4.15){tourTime=0;select(destination+1,true)}
-    tour.style.setProperty('--time',tourTime/4.15)
+    if(tourTime>=tourDuration){tourTime=0;select(destination+1,true)}
+    tour.style.setProperty('--time',tourTime/tourDuration)
   }
   if(!drag&&chapter===0){
     const gap=state.position-destination
     if(Math.abs(gap)<.0001&&Math.abs(state.velocity)<.002){state.position=destination;state.velocity=0}
     else{
-      const k=8.15,ex=Math.exp(-k*dt),v=state.velocity+k*gap
+      const k=6.88,ex=Math.exp(-k*dt),v=state.velocity+k*gap
       state.position=destination+(gap+v*dt)*ex
       state.velocity=(state.velocity-k*v*dt)*ex
     }
@@ -337,10 +416,13 @@ function frame(now){
     angular*=Math.exp(-3.6*dt)
   }
   changePiece(wrap(Math.round(state.position)))
-  const moving=scrolling||oldPosition!==state.position||jumping||running||reached!==ply||studyMotion<1||finishStep<1||Math.abs(state.turn-turnTarget)>.001
+  const moving=scrolling||oldPosition!==state.position||jumping||running||
+    (state.opening>0&&reached!==ply)||studyMotion<1||finishStep<1||Math.abs(state.turn-turnTarget)>.001
   if((!quiet && (chapter<2 || Math.abs(state.px-mouseX)>.001 || Math.abs(state.py-mouseY)>.001)) || renderAgain || moving || auto){
     if(!quiet)state.time+=dt
-    state.intro=quiet?1:ease((now-initAt)/1860)
+    const elapsed=(now-initAt)/1000
+    state.intro=quiet?1:ease(elapsed/1.86)
+    assemblyTick(dt,elapsed,quiet)
     state.px+=((quiet?0:mouseX)-state.px)*(1-Math.exp(-5.2*dt))
     state.py+=((quiet?0:mouseY)-state.py)*(1-Math.exp(-5.2*dt))
     if(finishStep<1){
@@ -349,19 +431,20 @@ function frame(now){
       state.materials=previousFinish.map((v,i)=>mix(v,Number(i===finish),blend))
     }
     state.spin=mix(spinStart,Math.PI*2,smooth(finishStep))
+    animateMove(dt)
     studyMotion=quiet?1:clip(studyMotion+dt*1.09)
     if(studyMotion===1)state.departing=null
     state.swap=studyMotion
     state.spin+=spinDir*smooth(studyMotion)*Math.PI*2
     state.promoted=promoted
-    state.turn=quiet?turnTarget:mix(state.turn,turnTarget,1-Math.exp(-5*dt))
+    state.turn=quiet?turnTarget:mix(state.turn,turnTarget,1-Math.exp(-(drag?.mode==='orbit'?16:6)*dt))
+    if(state.opening===0)state.turn=turnTarget=Math.atan2(Math.sin(turnTarget),Math.cos(turnTarget))
     if(state.light)state.light.lerp(lightColors[active],quiet?1:1-Math.exp(-9*dt))
-    animateMove(dt)
     if(state.opening>0)openingTick(dt)
     if(state.focus<.99 || scrolling || renderAgain)drawLetters()
     if(studio){
       // The pawn promotes to the queen model only in the board study.
-      const isQueen=promoted && chapter===1 && state.focus>.96
+      const isQueen=promoted && state.focus>.96
       const lifted=state.focus>.98 && studyMotion<1
       if(isQueen||lifted){
         const move={...state.move,lift:state.move.lift+.79*Math.sin(Math.PI*studyMotion)}
@@ -381,13 +464,14 @@ function point(evt){
   return {x:evt.clientX,y:evt.clientY,px:clip((evt.clientX-bounds.left)/width*2-1,-1,1),py:clip((evt.clientY-bounds.top)/height*2-1,-1,1)}
 }
 world.addEventListener('pointerdown',evt=>{
-  if(!evt.isPrimary||evt.button!==0||chapter===2)return
+  if(!evt.isPrimary||evt.button!==0||!studio)return
   closeNav()
   const {x,y}=point(evt)
   const piece=chapter===0?studio.pickPiece(x,y):-1
   if(auto)play(false)
-  drag={x,y,id:evt.pointerId,origin:state.position,angle:state.angles[active],piece,
-    mode:chapter===1?'board':piece===active?'spin':'slide',moving:false,last:x,when:evt.timeStamp}
+  entered=true
+  drag={x,y,id:evt.pointerId,origin:state.position,angle:state.angles[active],piece,turn:state.turn,
+    mode:chapter===2?'orbit':chapter===1?'board':piece===active?'spin':'slide',moving:false,last:x,when:evt.timeStamp}
   state.velocity=0
   angular=0
   world.setPointerCapture(evt.pointerId)
@@ -396,7 +480,7 @@ stage.addEventListener('pointermove',evt=>{
   const {x,y,px,py}=point(evt)
   if(evt.pointerType==='mouse'){mouseX=px;mouseY=py}
   if(!studio)return
-  if(!drag&&chapter===1 && evt.target===world){
+  if(!drag&&chapter===1 && evt.target===world && !jumping){
     const q=studio.pickSquare(x,y)
     state.hover=state.spots.includes(q)?q:-1
     renderAgain=true
@@ -406,6 +490,10 @@ stage.addEventListener('pointermove',evt=>{
   if(!drag||drag.id!==evt.pointerId)return
   if(!drag.moving&&Math.hypot(x-drag.x,y-drag.y)<5)return
   drag.moving=true
+  if(drag.mode==='orbit'){
+    turnTarget=drag.turn-(x-drag.x)/Math.min(width,height)*Math.PI*1.55
+    flipped=Math.cos(turnTarget)<0
+  }
   if(drag.mode==='spin'){
     const factor=6.2/Math.min(width*.48,height*.5)
     angular=clip((x-drag.last)*factor/Math.max(.016,(evt.timeStamp-drag.when)/1000),-10,10)
@@ -421,6 +509,7 @@ function release(evt,cancelled=false){
   if(!drag||drag.id!==evt.pointerId)return
   const action=drag
   drag=null
+  if(action.mode==='orbit')return
   if(cancelled){angular=0;select(Math.round(state.position));return}
   if(action.mode==='board'){
     if(!action.moving)leap(studio.pickSquare(evt.clientX,evt.clientY))
@@ -458,7 +547,10 @@ swatches.forEach((b,i)=>b.onclick=()=>{
   $('.finish-label strong').textContent=b.title
   renderAgain=true
 })
-tour.onclick=()=>{play(!auto);if(auto)select(destination+1,true)}
+tour.onclick=()=>{
+  play(!auto)
+  if(auto){inspect(false);select(destination+1,true)}
+}
 if(!document.fullscreenEnabled && !document.webkitFullscreenEnabled)full.hidden=true
 else{
   function fullUI(){
@@ -520,12 +612,19 @@ $('#play-line').onclick=()=>{
 }
 $('#flip').onclick=()=>{
   flipped=!flipped
-  turnTarget=flipped?Math.PI:0
+  const target=flipped?Math.PI:0
+  turnTarget=target+Math.round((state.turn-target)/(2*Math.PI))*2*Math.PI
   renderAgain=true
+}
+$('#speed').onclick=()=>{
+  speed=speed===1?1.5:speed===1.5?.5:1
+  $('#speed').textContent=speed+'×'
+  $('#speed').setAttribute('aria-label','Playback speed '+speed+'×. Click to change')
 }
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeNav()
   if(e.metaKey||e.altKey||e.ctrlKey||e.target.matches('select,input,textarea'))return
+  if(e.key.toLowerCase()==='e'&&!e.repeat)toggleParts()
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
     e.preventDefault()
     const n=e.key==='ArrowRight'?1:-1

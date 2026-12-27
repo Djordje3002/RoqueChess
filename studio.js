@@ -17,7 +17,7 @@ const pieceVertex = `
 const pieceFragment = `
   varying vec3 N,V,P;
   varying float surface;
-  uniform float sideBlur,clock;
+  uniform float sideBlur,clock,sheen;
   uniform vec3 bounce,finishMix;
   uniform sampler2D noiseMap;
   float softbox(vec3 dir,vec2 center,vec2 size,float softness){
@@ -61,6 +61,9 @@ const pieceFragment = `
     vec3 color=ebony*finishMix.x+ivory*finishMix.y+brass*finishMix.z;
     if(surface>.5 && surface<2.5)color=surface<1.5?brass:vec3(.049,.035,.024)+fine*.03;
     if(!gl_FrontFacing && surface>2.5)color*=.11;
+    // A narrow reflection runs up the moulding when the last section seats.
+    float stripe=(P.y+P.x*.38)-mix(-3.,3.,sheen);
+    color+=vec3(1.,.79,.47)*exp(-stripe*stripe*6.)*(.13+.31*fres)*sin(sheen*3.14159);
     color+=fine*.032;
     gl_FragColor=vec4(color,1.);
   }`
@@ -82,18 +85,78 @@ function createStudio(canvas,order){
   noise.minFilter=noise.magFilter=T.LinearFilter; noise.needsUpdate=true
   function shader(id=0) {
     return new T.ShaderMaterial({
-      uniforms:{finishMix:{value:new T.Vector3(1-id,id,0)},bounce:{value:new T.Color(1,.26,.11)},sideBlur:{value:0},clock:{value:0},noiseMap:{value:noise}},
+      uniforms:{finishMix:{value:new T.Vector3(1-id,id,0)},bounce:{value:new T.Color(1,.26,.11)},sideBlur:{value:0},clock:{value:0},sheen:{value:0},noiseMap:{value:noise}},
       vertexShader:pieceVertex,fragmentShader:pieceFragment,side:T.DoubleSide,
       transparent:false
     })
   }
-  const hero=order.map((name)=>{
-    const mesh=new T.Mesh(models[name].geometry,shader())
-    scene.add(mesh)
-    return mesh
+  const hero=order.map((name,i)=>{
+    const group=new T.Group()
+    group.material=shader()
+    const data=models[name]
+    group.whole=new T.Mesh(data.geometry,group.material)
+    group.add(group.whole)
+    group.modules=data.sections.map(part=>{
+      const mesh=new T.Mesh(part.geometry,group.material)
+      group.add(mesh)
+      return mesh
+    })
+    group.userData.index=i
+    scene.add(group)
+    return group
   })
   const study=hero.map(model=>model.material.uniforms)
-  const outgoing=new T.Mesh(models.king.geometry,shader())
+  const outgoing=new T.Mesh(models.king.geometry,hero[0].material)
+  const clamp=x=>Math.max(0,Math.min(x,1))
+  const ramp=x=>clamp(x)**2*(3-2*clamp(x))
+  // Give every joint its own start time. Reversing this function closes
+  // the lower joints first while keeping the assembly centered.
+  function separate(group,model,amount){
+    const open=amount>.0001
+    group.whole.visible=!open
+    const count=group.modules.length
+    const stride=model.h*.68/(count-1)
+    let spread=0
+    for(let i=0;i<count;i++){
+      const part=group.modules[i]
+      part.visible=open
+      if(!open)continue
+      const phase=ramp((amount-.29*(count-1-i)/(count-1))/.71)
+      // Wide parts near the foot need extra clearance in perspective.
+      if(i)spread+=Math.max(stride,i===1?.76:i===2?.61:.51)*phase
+      part.position.y=spread
+      part.rotation.y=(i%2===0?1:-1)*Math.sin(phase*PI)*.72
+    }
+    if(open)for(const part of group.modules)part.position.y-=spread*.5
+    return spread
+  }
+  const labels=document.querySelector('.callouts')
+  const anchor=new T.Vector3()
+  let annotated=-1
+  function annotate(index,opacity){
+    const group=hero[index],model=models[order[index]]
+    if(opacity<.002){
+      if(annotated>=0){labels.replaceChildren();annotated=-1}
+      return
+    }
+    if(annotated!==index){
+      labels.innerHTML=model.sections.map((part,j)=>
+        '<div class="part-label '+(j%2?'right':'left')+'"><i></i>'+part.label+'</div>').join('')
+      annotated=index
+    }
+    group.modules.forEach((mesh,j)=>{
+      const label=labels.children[j]
+      const fade=ramp(opacity*1.37-.37*(group.modules.length-j-1)/(group.modules.length-1))
+      anchor.set(0,model.sections[j].center,0).applyMatrix4(mesh.matrixWorld).project(camera)
+      const radius=[.89,1,.72,.81,.82,.78][j]
+      const pad=height*camera.projectionMatrix.elements[5]*.5*group.scale.x*radius/camera.position.length()
+      const inset=Math.min(width*(j<=1?.236:.198),pad+Math.min(width*.024,height*.04))
+      const x=(anchor.x+1)*.5*width+(j%2?1:-1)*(inset+10*(1-fade))
+      const y=(1-anchor.y)*height*.5
+      label.style.transform='translate3d('+x+'px,'+y+'px,0)'
+      label.style.opacity=fade
+    })
+  }
   scene.add(outgoing)
   const deck=new T.Group()
   scene.add(deck)
@@ -163,6 +226,37 @@ function createStudio(canvas,order){
   const under=shadow(deck)
   under.position.set(.23,-.58,.35);under.scale.set(14,12,1)
   const movingShadow=shadow(deck)
+  // Two strips can describe any straight move or either leg of a knight jump.
+  const path=Array.from({length:2},()=>{
+    const m=flat(new T.Mesh(plane,new T.MeshBasicMaterial({
+      color:0xffe298,transparent:true,depthWrite:false
+    })),0,.034,0)
+    deck.add(m)
+    return m
+  })
+  const wave=flat(new T.Mesh(new T.RingGeometry(.46,.489,72),new T.MeshBasicMaterial({
+    color:0xffe4a7,transparent:true,depthWrite:false
+  })),0,.036,0)
+  deck.add(wave)
+  function trace(a,b,alpha){
+    path[0].visible=path[1].visible=false
+    if(alpha<=0||a<0||b<0)return
+    const x=a%8-3.5,z=3.5-(a>>3)
+    const dx=b%8-a%8,dz=(a>>3)-(b>>3)
+    function segment(m,sx,sz,dx,dz){
+      m.visible=true
+      m.position.set(sx+dx*.5,.034,sz+dz*.5)
+      m.scale.set(Math.hypot(dx,dz)+.034,.048,1)
+      m.rotation.z=Math.atan2(-dz,dx)
+      m.material.opacity=alpha
+    }
+    if(Math.abs(dx*dz)===2){
+      const longX=Math.abs(dx)===2
+      const u=longX?dx:0,v=longX?0:dz
+      segment(path[0],x,z,u,v)
+      segment(path[1],x+u,z+v,dx-u,dz-v)
+    }else segment(path[0],x,z,dx,dz)
+  }
   const discs=new T.Group()
   deck.add(discs)
   const marks=Array.from({length:32},()=>{
@@ -204,8 +298,9 @@ function createStudio(canvas,order){
   }
   function pickPiece(x,y){
     project(x,y)
-    const hit=pick.intersectObjects(hero.filter(m=>m.visible),false)[0]
-    return hit?hero.indexOf(hit.object):-1
+    const surfaces=hero.filter(m=>m.visible).flatMap(g=>g.whole.visible?[g.whole]:g.modules)
+    const hit=pick.intersectObjects(surfaces,false)[0]
+    return hit?hit.object.parent.userData.index:-1
   }
   function paintBoard(state){
     const {time,focus,opening,travel,spots,hover,move,actors}=state
@@ -213,8 +308,18 @@ function createStudio(canvas,order){
     if(!deck.visible)return
     const enter=1-focus, dim=1-opening
     deck.position.set(0,-enter*6.8,0)
-    deck.rotation.y=enter*.77+travel*.09
+    deck.rotation.y=enter*.77
     deck.scale.setScalar(.77+.23*focus)
+    const {trail,land}=state
+    const target=trail?trail.to:hover
+    const ink=trail?1-ramp(land):.86
+    trace(trail?trail.from:state.from,target,ink*dim*focus)
+    wave.visible=!!trail && land>0 && land<1 && dim>.01
+    if(wave.visible){
+      wave.position.set(move.x,.036,move.z)
+      wave.scale.setScalar(.89+1.35*(1-(1-land)**3))
+      wave.material.opacity=dim*(1-land)**2
+    }
     discs.visible=opening<.99 && !travel
     if(discs.visible)marks.forEach((m,i)=>{
       const q=spots[i]; m.visible=q!==undefined
@@ -222,7 +327,8 @@ function createStudio(canvas,order){
       const selected=q===hover
       const pulse=Math.sin(time*3.2+i*.3)
       m.position.set((q%8)-3.5,0,3.5-(q>>3))
-      m.scale.setScalar((selected?1.38:.86+pulse*.1)*dim*focus)
+      const bloom=ramp((land-.009*i)/.64)*ramp((state.swap-.4)/.6)
+      m.scale.setScalar((selected?1.38:.86+pulse*.1)*dim*focus*bloom)
       m.children[0].material.opacity=selected?1:.86
       m.children[1].material.opacity=selected?1:.7
     })
@@ -231,7 +337,7 @@ function createStudio(canvas,order){
     movingShadow.scale.setScalar(1.32+move.lift*.66)
     movingShadow.material.opacity=.84*dim*(1-move.lift*.66)*focus
     glow.forEach((g,i)=>{
-      const sq=opening>.5?state.highlight[i]:(i===0?state.from:hover)
+      const sq=opening>.5?state.highlight[i]:(i===0?state.from:target)
       g.visible=sq!==undefined && sq>=0
       if(g.visible)g.position.set(sq%8-3.5,.012,3.5-(sq>>3))
     })
@@ -252,17 +358,24 @@ function createStudio(canvas,order){
     })
   }
   const mix=(a,b,t)=>a*(1-t)+b*t
+  function carouselRipple(s,distance,energy,focus){
+    if(s.quiet || focus>.6)return 0
+    const pulse=Math.sin(PI*Math.min(1,distance))
+    return pulse*(.22+.2*Math.abs(energy))*(1-ramp(focus*2))
+  }
   function render(s){
     const {time,intro,position,angles,focus,opening,turn,velocity,px,py,move,spin,materials}=s
     const compact=s.compact
+    const exploded=s.split*(1-ramp(focus*2.5))
+    const energy=Math.tanh(velocity*.3)
     const hSpan=compact?Math.max(9.13,4.33/aspect):Math.max(7.12,5.65/aspect)
     // Leave room for the front corner of the board and for the taller back rank.
     const boardFit=compact?Math.max(10.97/aspect,21.8):Math.max(12.52,10.82/(aspect*.55))
     const orbit=turn*opening
-    const bSpan=boardFit*(1+.20*Math.sin(orbit))
+    const bSpan=boardFit*(1+.31*Math.abs(Math.sin(2*orbit))-.055*s.travel)
     const scale=mix(hSpan,bSpan,focus)
-    const altitude=mix(.088+py*.059,1.034-opening*.301,focus)+.12*Math.sin(focus*PI)
-    const theta=focus*(-.13+.13*opening+orbit+px*.028)
+    const altitude=mix(.088+py*.059+exploded*.079,1.034-opening*.30-.087*s.travel,focus)+.12*Math.sin(focus*PI)
+    const theta=focus*(-.13+.13*opening+orbit+px*.028+s.travel*.117)
     const radius=scale/(2*Math.tan(14*PI/180))
     const cx=mix(.5,compact?.5:.312,focus)
     const cy=mix(compact?.39:.435,compact?.323:.47,focus)
@@ -293,25 +406,34 @@ function createStudio(canvas,order){
       mesh.visible=a<1.72 && show>.001 && (focus<.6 || a<.5)
       if(!mesh.visible)return
       const lateral=(compact?.51:.474)*aspect*hSpan
-      const x=d*lateral*(1+side*.14+focus*3.5)
+      const x=d*lateral*(1+side*(.14+exploded*.62)+focus*3.5)
       const float=Math.sin(time*1.24+i*2)*.064
       const y=float+side*.42+py*.087+Math.sin(PI*outer)*.54
-      const scaleH=4.46/data.h*(1-side*(compact?.56:.526))
+      const stack=exploded*(1-ramp((a-.08)*1.55))
+      const ripple=carouselRipple(s,a,energy,focus)
+      const gap=separate(mesh,data,Math.max(ripple,stack))
+      const scaleH=4.46/(data.h+gap)*(1-side*(compact?.56:.526))
       const size=mix(scaleH,base,focus)*show
       mesh.scale.setScalar(size)
       mesh.position.set(x+mix(px*.13,move.x,focus),mix(y+(1-intro)*3.6,move.lift+size*data.h/2+.023,focus)+1.7*Math.sin(focus*PI),-side*1.8+focus*move.z)
       const face=order[i]==='knight'?.47:order[i]==='king'?-.3:.24
       mesh.rotation.order='ZXY'
-      mesh.rotation.y=mix(face+angles[i]+px*.34+Math.sin(time*.62)*.175+(1-intro)*3.42+d*2.15,face,focus)+spin+focus*tau
-      mesh.rotation.x=mix(-.069+py*.181+side*.31+(1-intro)*.35,0,focus)
-      mesh.rotation.z=mix(-.196+.032*Math.sin(time+.9)+px*-.072+d*.45-velocity*.062+(1-intro)*.68,move.tilt,focus)
+      const pose=face+angles[i]+px*.34+Math.sin(time*.62)*.175+(1-intro)*3.42+d*2.15
+      const lean=-.196+.032*Math.sin(time+.9)-px*.072+d*.45-energy*.21+(1-intro)*.68
+      mesh.rotation.y=mix(pose,face+(move.yaw||0),focus)+spin+focus*tau+Math.sin(stack*PI)*.85
+      mesh.rotation.x=mix(-.069+py*.15+side*.31+(1-intro)*.35,-.01,stack)*(1-focus)
+      mesh.rotation.z=mix(mix(lean,-.026-px*.027,stack),move.tilt,focus)
       const u=study[i]
       u.finishMix.value.fromArray(materials)
       u.bounce.value.copy(s.light)
       u.clock.value=px*.185+Math.sin(time*.75)*.095
       u.sideBlur.value=side
+      u.sheen.value=s.sheen*(1-side)*(1-focus)
     })
     renderer.render(scene,camera)
+    const nearest=Math.round(position)
+    const fade=ramp((exploded-.62)/.38)*(1-ramp(Math.abs(nearest-position)*4))
+    annotate(((nearest%6)+6)%6,s.annotate?fade:0)
   }
   return {resize,render,pickPiece,pickSquare}
 }

@@ -6,8 +6,11 @@ function carvePieces(T, quality = 1) {
   const tau = Math.PI * 2
   const latheSegments = quality === 1 ? 96 : 32
   const shapes = {}
-  let pos, norm, tag, indices
-  const start = () => { pos=[]; norm=[]; tag=[]; indices=[] }
+  let pos, norm, tag, indices, parts
+  const start = () => { pos=[]; norm=[]; tag=[]; indices=[]; parts=[] }
+  // Keep the full mesh for the board. Each component can also reuse its own
+  // range of the index buffer, with the same origin, normals and materials.
+  const section = (label, y) => parts.push({label,y,start:indices.length})
   function append(geometry, mat=0, at=[0,0,0], rotation=[0,0,0]){
     const matrix=new T.Matrix4().makeRotationFromEuler(new T.Euler(...rotation))
     matrix.setPosition(...at)
@@ -34,7 +37,14 @@ function carvePieces(T, quality = 1) {
     geometry.setIndex(indices)
     geometry.translate(0,-bounds.min.y-h/2,0)
     geometry.computeBoundingSphere()
-    shapes[name]={geometry,h}
+    const sections=quality===1 ? parts.map(({label,y,start},i)=>{
+      const shape=new T.BufferGeometry()
+      for(const [key,attribute] of Object.entries(geometry.attributes))shape.setAttribute(key,attribute)
+      shape.setIndex(indices.slice(start,parts[i+1]?.start))
+      shape.boundingSphere=geometry.boundingSphere
+      return {geometry:shape,label,center:y-bounds.min.y-h/2}
+    }) : []
+    shapes[name]={geometry,h,sections}
     start()
   }
   function turn(points,mat=0,angle=0,arc=tau) {
@@ -52,8 +62,10 @@ function carvePieces(T, quality = 1) {
     turn([[rad-.02,y],[rad,y],[rad+.009,y+.009],[rad+.009,y+h-.009],[rad,y+h],[rad-.02,y+h]],mat)
   }
   function foot(){
+    section('Felt pad',.033)
     turn([[0,0],[.821,0],[.84,.016],[.84,.052],[.82,.065],[0,.065]],2)
-    turn([[.75,.039],[.85,.041],[.88,.047],[.91,.07],[.92,.09],[.92,.158],[.91,.176],[.876,.19],
+    section('Base',.405)
+    turn([[0,.039],[.75,.039],[.85,.041],[.88,.047],[.91,.07],[.92,.09],[.92,.158],[.91,.176],[.876,.19],
       [.875,.24],[.915,.253],[.941,.279],[.956,.323],[.957,.371],[.936,.419],[.89,.454],
       [.815,.47],[.8,.493],[.82,.52],[.832,.557],[.818,.597],[.787,.626],[.738,.642],
       [.69,.675],[.657,.709],[.641,.74],[.636,.768],[.607,.789],[.52,.8],[0,.8]])
@@ -61,19 +73,23 @@ function carvePieces(T, quality = 1) {
     bead(.91,.174,.009);bead(.915,.252,.008)
     bead(.805,.487,.01)
     bead(.639,.744,.019)
+    // Machined brass sockets are hidden under the stem when assembled.
+    if(quality)turn([[.34,.79],[.34,.806],[.298,.812],[.28,.794]],1)
   }
   function body(y,neck=.318){
-    const points=[[.63,.757],[.633,.785],[.62,.805],[.57,.831]]
+    section('Stem',.5*(.82+y))
+    const points=[[0,.757],[.63,.757],[.633,.785],[.62,.805],[.57,.831]]
     for(let i=0;i<=24;i++){
       const t=i/24
       const r=neck+(.55-neck)*(1-t)**3.2+(.071*t**7)
       points.push([r,.835+t*(y-.835)])
     }
-    points.push([.42,y+.026],[.475,y+.05],[.489,y+.076],[.491,y+.103],[.46,y+.122],[.415,y+.14],
-      [.425,y+.165],[.525,y+.182],[.602,y+.205],[.628,y+.235],[.63,y+.273],[.606,y+.302],
-      [.54,y+.323],[.425,y+.34],[.404,y+.362],[.402,y+.427],[0,y+.434])
+    points.push([.42,y+.026],[.475,y+.05],[.489,y+.076],[.491,y+.103],[.46,y+.122],[.415,y+.14],[0,y+.141])
     turn(points)
     bead(.439,y+.152,.021)
+    section('Collar',y+.278)
+    turn([[0,y+.155],[.40,y+.155],[.425,y+.165],[.525,y+.182],[.602,y+.205],[.628,y+.235],[.63,y+.273],[.606,y+.302],
+      [.54,y+.323],[.425,y+.34],[.404,y+.362],[.402,y+.427],[0,y+.434]])
     band(.412,y+.35,.048)
   }
   function extrude(shape,depth,bevel,at,rot=[0,0,0],mat=0){
@@ -89,20 +105,24 @@ function carvePieces(T, quality = 1) {
   }
   start()
   foot(); body(2.33)
-  turn([[.375,2.723],[.394,2.765],[.412,2.798],[.414,2.844],[.375,2.887],[.367,2.936],
+  section('Crown',3.22)
+  turn([[0,2.723],[.375,2.723],[.394,2.765],[.412,2.798],[.414,2.844],[.375,2.887],[.367,2.936],
     [.378,2.99],[.413,3.10],[.461,3.215],[.519,3.313],[.559,3.363],[.58,3.41],[.577,3.46],
     [.55,3.485],[.48,3.5],[.475,3.55],[.498,3.568],[.507,3.596],[.494,3.628],[.462,3.653],
     [.391,3.668],[.352,3.7],[.31,3.754],[.247,3.795],[.158,3.818],[.112,3.822],[0,3.822]])
   band(.50,3.497,.069); bead(.563,3.395,.015)
   bead(.392,2.854,.014)
   turn([[.12,3.797],[.16,3.82],[.169,3.86],[.122,3.896],[0,3.9]],1)
+  section('Cross',4.3)
   const cross=polygon([[-.103,0],[.103,0],[.073,.324],[.34,.299],[.34,.511],[.073,.491],[.108,.77],[-.108,.77],[-.073,.491],[-.34,.511],[-.34,.299],[-.073,.324]])
   extrude(cross,.116,.035,[0,3.86,0])
   finish('king')
 
   foot();body(2.19,.29)
-  turn([[.361,2.59],[.413,2.625],[.424,2.672],[.386,2.716],[.36,2.75],[.355,2.81],[.376,2.91],[.441,3.055],[.486,3.115],[.48,3.2],[.44,3.255],[.37,3.31],[.28,3.365],[.176,3.398],[0,3.408]])
+  section('Head',2.87)
+  turn([[0,2.59],[.361,2.59],[.413,2.625],[.424,2.672],[.386,2.716],[.36,2.75],[.355,2.81],[.376,2.91],[.441,3.055],[.486,3.115],[.48,3.2],[.44,3.255],[.37,3.31],[.28,3.365],[.176,3.398],[0,3.408]])
   band(.464,3.071,.074);bead(.389,2.71,.018)
+  section('Coronet',3.50)
   const teeth=10
   // Ruffled, hollow crown with a continuous curved rim.
   const p=[],ix=[],steps=quality===1?240:100
@@ -128,16 +148,23 @@ function carvePieces(T, quality = 1) {
 
   foot();body(1.96,.284)
   turn([[0,2.33],[.362,2.33],[.398,2.382],[.42,2.424],[.41,2.465],[.346,2.51],[0,2.52]])
+  section('Mitre',2.91)
   // The diagonal opening is carved through both sides in the surface shader.
   turn([[0,2.457],[.233,2.457],[.33,2.482],[.384,2.526],[.44,2.595],[.481,2.678],[.501,2.78],[.493,2.876],[.452,2.981],[.386,3.086],[.286,3.217],[.193,3.349],[.114,3.47],[.075,3.527],[0,3.53]],3)
   bead(.383,2.483,.018)
+  section('Finial',3.56)
   ball(0,3.548,0,.129,.135,.129,1)
   finish('bishop')
 
   foot()
-  turn([[.61,.76],[.65,.81],[.64,.864],[.59,.91],[.567,.955],[.542,1.13],[.519,1.42],[.498,1.86],[.506,2.053],[.546,2.117],
-    [.646,2.168],[.704,2.195],[.726,2.243],[.716,2.285],[.671,2.313],[.668,2.36],[.733,2.406],[.743,2.464],[.743,2.623],[.72,2.649],[.577,2.651],[.55,2.627],[.55,2.53],[0,2.53]])
-  bead(.61,.894,.022);band(.692,2.306,.071);bead(.718,2.4,.012)
+  section('Tower',1.5)
+  turn([[0,.76],[.61,.76],[.65,.81],[.64,.864],[.59,.91],[.567,.955],[.542,1.13],[.519,1.42],[.498,1.86],[.506,2.053],[.546,2.117],
+    [.646,2.168],[.704,2.195],[.726,2.243],[.716,2.285],[.671,2.313],[0,2.313]])
+  bead(.61,.894,.022);band(.692,2.306,.071)
+  section('Parapet',2.49)
+  turn([[0,2.36],[.668,2.36],[.733,2.406],[.743,2.464],[.743,2.623],[.72,2.649],[.577,2.651],[.55,2.627],[.55,2.53],[0,2.53]])
+  bead(.718,2.4,.012)
+  section('Battlements',2.80)
   for(let i=0;i<6;i++){
     const merlon=new T.Shape()
     merlon.absarc(0,0,.718,-.344,.344,false)
@@ -147,11 +174,14 @@ function carvePieces(T, quality = 1) {
   }
   finish('rook')
   foot();body(1.368,.285)
+  section('Head',2.19)
   ball(0,2.193,0,.563)
   finish('pawn')
   foot()
-  turn([[.61,.766],[.681,.798],[.693,.86],[.66,.918],[.571,.974],[0,.99]])
+  section('Plinth',.87)
+  turn([[0,.766],[.61,.766],[.681,.798],[.693,.86],[.66,.918],[.571,.974],[0,.99]])
   bead(.679,.887,.018)
+  section('Horse',2.31)
   // Loft oval cross sections along the neck and muzzle. Last component
   // is the fore/aft slope of the section, used to shape the horse's jaw.
   function loft(keys,mat=0,z=0){
@@ -171,7 +201,7 @@ function carvePieces(T, quality = 1) {
     geo.setAttribute('position',new T.Float32BufferAttribute(points,3));geo.setIndex(idx);geo.computeVertexNormals()
     append(geo,mat)
   }
-  loft([[0,.91,.545,.47],[.028,1.074,.581,.506],[.18,1.455,.508,.386],[.319,1.94,.364,.288],[.283,2.307,.361,.269],[.078,2.706,.45,.319],[-.079,2.942,.407,.277],[-.15,3.078,.224,.127],[-.15,3.15,0,0]])
+  loft([[0,.91,0,0],[0,.91,.545,.47],[.028,1.074,.581,.506],[.18,1.455,.508,.386],[.319,1.94,.364,.288],[.283,2.307,.361,.269],[.078,2.706,.45,.319],[-.079,2.942,.407,.277],[-.15,3.078,.224,.127],[-.15,3.15,0,0]])
   loft([[-.929,1.885,0,0],[-.925,1.954,.17,.122,-.05],[-.926,2.058,.246,.184,-.083],[-.86,2.229,.253,.186,-.095],[-.633,2.443,.326,.189,-.113],[-.422,2.578,.406,.241,-.112],[-.277,2.765,.421,.293,-.018],[-.225,2.949,.317,.253,.02],[-.15,3.073,.181,.132],[-.15,3.1,0,0]])
   loft([[-.264,2.2,0,0],[-.297,2.27,.19,.172],[-.248,2.404,.303,.269],[-.192,2.644,.337,.321],[-.18,2.79,.25,.245],[-.189,2.9,0,0]])
   function stroke(path,diam,mat=0){
